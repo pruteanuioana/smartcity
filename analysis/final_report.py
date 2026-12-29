@@ -411,21 +411,46 @@ def fig_throughput(table, out):
     _save(fig, out, "fig7_throughput.png")
 
 
-def fig_ramp(summary_all, out):
-    r = summary_all[summary_all.run_id.astype(str).str.startswith("ramp_")]
+def fig_ramp(summary_all, table, out):
+    r = summary_all[summary_all.run_id.astype(str).str.startswith("ramp_") & (summary_all.path == "mqtt")]
     if r.empty:
         print("   (skip fig8: no ramp_ runs in results/summary.csv)")
         return
-    g = r.groupby(["path", "devices"]).agg(p95=("lat_end_to_end_p95", "mean"), growth=("lag_growth_records_per_s", "mean"),
-                                           thr=("throughput_msg_s", "mean"), off=("offered_msg_s", "mean")).reset_index()
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(9, 3.6))
-    for p, gg in g.groupby("path"):
-        a1.plot(gg.devices, gg.p95, marker="o", color=PATH_COLOR.get(p, BLUE), label=p)
-        a2.plot(gg.devices, gg.growth, marker="o", color=PATH_COLOR.get(p, BLUE), label=p)
-    a1.axhline(2000, color="#555", ls=":", lw=1.2); a1.set_ylabel("p95 end-to-end (ms)"); a1.set_xlabel("devices")
-    a2.axhline(0, color="#555", lw=1); a2.set_ylabel("lag growth (records/s)"); a2.set_xlabel("devices")
-    a1.set_title("p95 latency while ramping devices", fontsize=9); a2.set_title("Consumer lag growth", fontsize=9)
-    a1.legend(frameon=False, fontsize=8)
+    ramp = r.groupby("devices").agg(p95=("lat_end_to_end_p95", "mean"), growth=("lag_growth_records_per_s", "mean"),
+                                    thr=("throughput_msg_s", "mean"), off=("offered_msg_s", "mean")).reset_index()
+    base = pick(table, group="scale", path="mqtt").sort_values("devices")
+    fig, (a1, a2, a3) = plt.subplots(1, 3, figsize=(11, 3.8))
+    # matrix points (5 seeds, with CI) and ramp points (1 seed each) in the same colour, different markers
+    a1.errorbar(base.devices, base.lat_end_to_end_p95_mean, yerr=yerr(base.lat_end_to_end_p95_mean, base.lat_end_to_end_p95_ci95),
+                color=BLUE, marker="o", ms=7, capsize=4, ls="none", label="matrix (5 seeds, 95 % CI)")
+    a1.plot(ramp.devices, ramp.p95, color=BLUE, marker="D", ms=7, ls="none", mfc="white", mew=2, label="ramp (1 seed)")
+    a1.axhline(2000, color="#555", ls=":", lw=1.2); a1.text(110, 2080, "2 s target", fontsize=8, color="#555")
+    a1.set_ylim(0, 2400); a1.set_ylabel("p95 end-to-end latency (ms)")
+    a1.set_title("p95 latency", fontsize=9); a1.legend(frameon=False, fontsize=7.5, loc="center right")
+
+    a2.plot(base.devices, base.offered_msg_s_mean, color="#777", ls=":", marker="x", label="offered")
+    a2.plot(ramp.devices, ramp.off, color="#777", ls=":", marker="x")
+    a2.plot(base.devices, base.throughput_msg_s_mean, color=BLUE, marker="o", ls="none", label="written to InfluxDB")
+    a2.plot(ramp.devices, ramp.thr, color=BLUE, marker="D", ms=7, ls="none", mfc="white", mew=2)
+    a2.set_ylabel("messages / s"); a2.set_title("Offered load vs throughput", fontsize=9)
+    a2.legend(frameon=False, fontsize=7.5)
+
+    allg = pd.concat([pd.Series(base.lag_growth_records_per_s_mean.values), ramp.growth])
+    lim = max(20.0, float(np.nanmax(np.abs(allg))) * 1.5)
+    a3.errorbar(base.devices, base.lag_growth_records_per_s_mean,
+                yerr=np.nan_to_num(base.lag_growth_records_per_s_ci95.to_numpy()), color=BLUE, marker="o", ms=7, capsize=4, ls="none")
+    a3.plot(ramp.devices, ramp.growth, color=BLUE, marker="D", ms=7, ls="none", mfc="white", mew=2)
+    a3.axhline(0, color="#555", lw=1); a3.set_ylim(-lim, lim)
+    a3.set_ylabel("consumer lag growth (records/s)")
+    a3.set_title("Lag growth (≈ 0 = consumer keeps up)", fontsize=9)
+    for a in (a1, a2, a3):
+        a.set_xscale("log"); a.set_xlabel("devices (log scale)")
+        ticks = sorted(set(base.devices.tolist() + ramp.devices.tolist()))
+        a.set_xticks(ticks, [str(int(t)) for t in ticks], fontsize=8, rotation=45, ha="right"); a.minorticks_off()
+    fig.suptitle("Ramp to find the sustainable throughput, MQTT path, 6 partitions, JSON, at-least-once, 120 s runs\n"
+                 f"highest load tested: {int(ramp.devices.max())} devices, {ramp.off.max():.0f} msg/s offered, "
+                 f"p95 {ramp.p95[ramp.devices.idxmax()]:.0f} ms; no lag growth at any load, so the limit was not reached",
+                 fontsize=8.5, x=0.01, ha="left")
     _save(fig, out, "fig8_ramp.png")
 
 
@@ -459,7 +484,7 @@ def main():
     fig_throughput(table, a.out)
     all_path = os.path.join(os.path.dirname(summary) or ".", "summary.csv")
     if os.path.exists(all_path):
-        fig_ramp(pd.read_csv(all_path), a.out)
+        fig_ramp(pd.read_csv(all_path), table, a.out)
     print(f"\n-> {a.out}/ci_table.csv, report_tables.md, validation.txt")
 
 
