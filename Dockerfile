@@ -1,7 +1,7 @@
 FROM python:3.10-slim
 
-# Instalăm iproute2 pentru comanda tc (netem)
-RUN apt-get update && apt-get install -y iproute2 && rm -rf /var/lib/apt/lists/*
+# iproute2 pentru netem; tshark include dumpcap pentru captura de pachete.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends iproute2 tshark && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
