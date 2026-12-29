@@ -1,13 +1,16 @@
-# Setări Brokeri și Rețea
-MQTT_BROKER = "localhost"
+
+# MQTT Configuration
+MQTT_BROKER = "mqtt"
 MQTT_PORT = 1883
+DEFAULT_QOS = 1
 
-KAFKA_BOOTSTRAP_SERVERS = ["localhost:9092"]
+# Kafka Configuration
+KAFKA_BOOTSTRAP_SERVERS = [
+    "kafka:29092",
+    "kafka2:29092",
+    "kafka3:29092"
+]
 
-# Domenii și Zone definite în cerințe
+# Smart City Configuration
 DOMAINS = ["traffic", "environment", "energy"]
 ZONES = ["zone_1", "zone_2", "zone_3"]
-
-# Parametri de trafic
-DEFAULT_QOS = 1
-BASE_INTERVAL = 1.75  # ~0.57 msg/s per dispozitiv

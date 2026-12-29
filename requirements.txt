@@ -1,5 +1,15 @@
-aiomqtt>=2.0.0
-paho-mqtt>=1.6.1
-kafka-python-ng>=2.2.2
-fastavro>=1.8.0
-influxdb-client>=1.40.0
+aiomqtt==2.5.1
+paho-mqtt==2.2.0
+confluent-kafka==2.16.2
+fastavro==1.12.2
+influxdb-client==1.50.0
+
+# dependente indirecte, fixate pentru reproductibilitate
+certifi==2026.11.20
+packaging==26.3
+python-dateutil==3.0.0
+reactivex==5.1.0
+six==1.17.0
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.1
