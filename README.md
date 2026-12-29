@@ -37,10 +37,49 @@ python scripts/run_one.py mqtt 100 1     # <mqtt|direct> <devices> <seed> [--par
 Produces `logs/<RUN_ID>/*.csv` (raw per-message logs) and `results/<RUN_ID>/` (KPIs + plots),
 and appends one row to `results/summary.csv`.
 
-## Full experiment matrix  *(weeks 9–10 — TODO)*
+## Full experiment matrix — one command
 ```powershell
-python scripts/run_matrix.py             # all 60 runs, then analysis/ci.py and plots
+python scripts/run_matrix.py              # dry run: prints the command of each of the 60 runs
+python scripts/run_matrix.py --execute    # runs the missing ones (~2.5 h for all 60)
+python analysis/final_report.py           # tables with 95 % CI, run checks and all report figures
 ```
+`run_matrix.py` skips runs whose results already exist, so it can be stopped and restarted;
+an interrupted run must have its `logs/` and `results/` folders moved away before it is retried.
+`final_report.py` writes everything to `results/final/`:
+
+| file | content |
+|---|---|
+| `report_tables.md` | the result tables for the report, as mean ± 95 % CI |
+| `ci_table.csv` | mean, CI and n for every metric and configuration |
+| `validation.txt` | checks on every run: clock, warm-up, samples, outliers, offered load, recovery |
+| `fig1_latency_vs_devices.png` | p50/p95 end-to-end latency vs devices, MQTT vs direct, 2 s target |
+| `fig2_latency_budget.png` | mean latency per segment |
+| `fig3_partitions.png` | 3 / 6 / 12 partitions at 1000 devices |
+| `fig4_serialization.png` | JSON vs Avro: bytes per message and latency |
+| `fig5_fault_summary.png` | lost %, recovery time and p95 per delivery semantics |
+| `fig6_fault_lag_timeline.png` | consumer lag around the broker stop |
+| `fig7_throughput.png` | offered load vs messages written to InfluxDB |
+| `fig8_ramp.png` | p95 and lag growth while ramping devices (runs named `ramp_*`) |
+
+### Experiment matrix (60 runs, 120 s each, 5 seeds per point)
+| experiment | factors | runs |
+|---|---|---|
+| scale | devices {100, 300, 1000} × path {MQTT → bridge → Kafka, direct producer} | 30 |
+| partitions | {3, 12} at 1000 devices, MQTT path (6 = scale baseline) | 10 |
+| serialization | Avro at 1000 devices, MQTT path (JSON = scale baseline) | 5 |
+| fault injection | broker `kafka2` stopped at t = 60 s for 10 s, 300 devices × {at-most-once, at-least-once, exactly-once} | 15 |
+
+Ramp runs for the sustainable-throughput limit (one seed each):
+```powershell
+python scripts/run_one.py mqtt 1500 1 --publisher-shards 15 --run-id ramp_mqtt_d1500_s1
+python scripts/run_one.py mqtt 2000 1 --publisher-shards 20 --run-id ramp_mqtt_d2000_s1
+python scripts/run_one.py mqtt 3000 1 --publisher-shards 30 --run-id ramp_mqtt_d3000_s1
+```
+
+### Raw data
+The per-message logs of the 60 runs (`logs/final_v1_*`, about 1.5 GB) are too large for GitHub:
+*(add the link to the shared archive here)*. Copy them into `logs/` to re-run `final_report.py`
+without re-running the experiments; `results/final_v1_only.csv` holds the per-run KPIs.
 
 ## Measurement method
 - **One clock**: every container runs on the same host kernel, `time.time()` everywhere.
@@ -73,7 +112,7 @@ python scripts/run_matrix.py             # all 60 runs, then analysis/ci.py and 
 | bytes per message | Kafka record value size (JSON vs Avro); on the wire: tshark (part A) |
 | lost % | sent (device_id, seq) never consumed ÷ sent |
 | duplicated % | extra consumptions of the same (device_id, seq) ÷ unique consumed; MQTT QoS 1 duplicates counted separately at the bridge |
-| recovery time *(week 11)* | time from broker restart until lag returns to its pre-fault baseline |
+| recovery time | time from broker restart until lag returns to its pre-fault baseline (p95 of lag before the fault) |
 | out-of-order % | messages whose seq is lower than one already consumed from the same device |
 | late % | messages whose 1-min window had already closed, i.e. window end ≤ (max ts_device seen so far − watermark delay) |
 
@@ -88,7 +127,8 @@ python scripts/run_matrix.py             # all 60 runs, then analysis/ci.py and 
 compose.yaml              # stack (B)
 compose.override.yaml     # logging volume, RUN_ID, devices/seed, lag sampler (C) — merged automatically
 measurement/              # msglog.py, lag_sampler.py, check_logappendtime.py (C)
-analysis/                 # kpi.py, ci.py, plots.py (C)
+analysis/                 # kpi.py, ci.py, plots.py, final_report.py (C)
 scripts/                  # run_one.py, run_midterm.py, run_matrix.py (C)
-logs/, results/           # generated, not committed
+grafana/                  # dashboard (B)
+logs/, results/           # generated, not committed (except results/final and results/final_v1_only.csv)
 ```

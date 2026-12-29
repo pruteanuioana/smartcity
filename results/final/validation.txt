@@ -1,0 +1,28 @@
+Runs checked: 60
+
+[OK  ] 5 seeds per configuration
+[OK  ] LogAppendTime on 100 % of records
+[OK  ] warm-up between 10 and 20 % of the run
+[OK  ] at least 1,000 samples per run (p99 allowed)
+[WARN] throughput keeps up with offered load (≥ 99 %)
+        final_v1_fault_mqtt_d300_p6_s1_json_g3_exactly-once_fault60-10: 97.7 % of offered
+[WARN] no p95 outlier (> 3 × median of its configuration, runs without fault)
+        final_v1_scale_mqtt_d100_p6_s2_json_g1_at-least-once: p95 1309 ms vs median 309 ms, max 2536 ms
+        final_v1_scale_mqtt_d100_p6_s4_json_g1_at-least-once: p95 1050 ms vs median 309 ms, max 3375 ms
+        final_v1_scale_direct_d1000_p6_s5_json_g1_at-least-once: p95 1242 ms vs median 259 ms, max 2568 ms
+        final_v1_partitions_mqtt_d1000_p3_s5_json_g10_at-least-once: p95 964 ms vs median 305 ms, max 4427 ms
+        final_v1_partitions_mqtt_d1000_p12_s4_json_g10_at-least-once: p95 1621 ms vs median 317 ms, max 3603 ms
+[WARN] offered load within 3 % of the median of its configuration
+        final_v1_scale_mqtt_d1000_p6_s4_json_g10_at-least-once: offered 567.5 msg/s vs median 623.5
+        final_v1_partitions_mqtt_d1000_p12_s2_json_g10_at-least-once: offered 599.4 msg/s vs median 623.9
+[WARN] recovery observed in every fault run
+        final_v1_fault_mqtt_d300_p6_s4_json_g3_exactly-once_fault60-10: not_recovered_in_measurement_window
+
+Offered load per device (msg/s per device), mean over runs without fault:
+        direct  0.670
+        mqtt    0.623
+[WARN] offered load differs by 7.6 % between paths (compare like with like)
+
+Duplicates (%), every run: max 0.000
+Out-of-order (%), every run: max 0.000
+Late (%), every run: max 0.753  (watermark 5 s)
